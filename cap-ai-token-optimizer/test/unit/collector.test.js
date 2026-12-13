@@ -43,6 +43,27 @@ describe('MetricsCollector', () => {
     expect(c.stats()).toMatchObject({ calls: 0, latencyMs: { count: 0, avg: null } })
   })
 
+  test('stats({ tenant }) only includes that tenant and no instance-wide data', () => {
+    const c = new MetricsCollector()
+    c.addExporter({ name: 'x', export () {}, stats: () => ({ sent: 9 }) })
+    c.record(event({ tenant: 't1', useCase: 'a', latencyMs: 10 }))
+    c.record(event({ tenant: 't1', useCase: 'a', status: 'error', error: { category: 'AUTH' } }))
+    c.record(event({ tenant: 't2', useCase: 'b', model: 'secret-model' }))
+    c.record(event({ tenant: null, useCase: 'c' }))
+
+    expect(c.stats()).toMatchObject({ calls: 4, exporters: { x: { sent: 9 } } })
+    const t1 = c.stats({ tenant: 't1' })
+    expect(t1).toMatchObject({ calls: 2, errors: 1, errorsByCategory: { AUTH: 1 }, exporters: {}, exporterErrors: {}, listenerErrors: 0 })
+    expect(Object.keys(t1.byUseCase)).toEqual(['a'])
+    expect(Object.keys(t1.byModel)).toEqual(['gpt-4.1'])
+    expect(t1.latencyMs.count).toBe(2)
+    expect(c.stats({ tenant: 't2' }).byModel).toHaveProperty('secret-model')
+    expect(c.stats({ tenant: 'unknown' })).toMatchObject({ calls: 0, byUseCase: {} })
+    expect(c.stats({ tenant: null })).toMatchObject({ calls: 0, byUseCase: {} })
+    c.reset()
+    expect(c.stats({ tenant: 't1' }).calls).toBe(0)
+  })
+
   test('keeps a bounded latency sample', () => {
     const c = new MetricsCollector()
     for (let i = 0; i < 1100; i++) c.record(event({ latencyMs: i }))

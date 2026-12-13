@@ -115,6 +115,7 @@ const { content, toolCalls, usage, response } = await optimizer.chat({
 
 // Inspect
 optimizer.stats()                                  // aggregated in-memory stats
+optimizer.stats({ tenant: 't1' })                  // only one tenant's calls
 optimizer.on('call', event => { /* one event per AI call */ })
 optimizer.on('advisory', advisory => { /* prompt-caching advisories */ })
 ```
@@ -418,7 +419,7 @@ Each step accepts `false` (off), `true` (defaults) or an options object (`{ "ena
 |---|---|---|
 | `metrics.exporters` | `["console"]` | `console`, `http`, `otel`, `db` (alias `hana`), or exporter objects (in code). |
 | `metrics.flushIntervalMs` | `15000` | How often buffering exporters (http, db) send. |
-| `metrics.userHashSalt` | `""` | Salt for the user-id hash. Set it from the environment, not in committed files. |
+| `metrics.userHashSalt` | `""` | Salt for the user-id hash. Set it from the environment, not in committed files. A warning is logged when it is empty and the `db`, `http` or `otel` exporter is on. |
 | `metrics.http.url` / `destination` | | Target URL, or a BTP destination name. One is required for `http`. |
 | `metrics.http.headers` | `{}` | Extra headers. Don't commit secrets; see [http](#http). |
 | `metrics.http.batchSize` | `100` | Events per POST. |
@@ -628,6 +629,8 @@ for users with the role `admin.role` (default `TokenOptimizerAdmin`):
 | `usage(from, to, interval, groupBy)` | `UsageLog` totals aggregated in the database, if the `db` exporter is enabled (see below) |
 
 All entries except `UsageLog` and `usage()` are in-memory stats of the app instance that answers, since it started.
+In a multitenant app (`cds.requires.multitenancy`) they only include the requesting tenant's
+calls, and `Exporters` shows no stats, because exporter queues are shared by all tenants.
 They support key lookups and `$count`, which is enough for a Fiori elements list report, but not
 `$filter`, `$orderby`, `$search` or paging. With flat OData (the default), `tokens` is exposed as
 `tokens_prompt`, `tokens_completion`, `tokens_total` and `tokens_cached`.
@@ -676,7 +679,7 @@ Serves a web page at `/token-optimizer/dashboard/` with charts built from the ad
   and exporter health. Without the `db` exporter, this is all the dashboard shows. With several
   instances, each one only reports its own calls.
 - Times are UTC, and cost is in the currency of your `pricing`. In a multitenant app, each
-  tenant's users see that tenant's usage log.
+  tenant's users only see that tenant's usage log and in-memory statistics.
 - The page is three static files in the package (`dashboard/`). It loads nothing from other
   servers and sends a strict Content-Security-Policy. It uses relative URLs, so it also works
   behind the approuter with a path prefix.

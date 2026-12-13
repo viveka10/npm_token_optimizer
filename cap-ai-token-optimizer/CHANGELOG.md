@@ -6,6 +6,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.2] - 2026-12-13
+
+### Security
+
+- **Multitenant apps: in-memory statistics are scoped to the tenant.** The admin service
+  (`summary`, `UseCases`, `Models`, `ErrorCategories`, `StepSavings`, `PromptPrefixChanges`)
+  and the dashboard showed the totals of all tenants to any tenant's user with the admin role.
+  With `cds.requires.multitenancy`, they now only include the requesting tenant's calls, and
+  `Exporters` shows no stats, because exporter queues are shared by all tenants. Single-tenant
+  apps are unchanged.
+- **Warning for an empty `metrics.userHashSalt`** when the `db`, `http` or `otel` exporter is
+  on. Without a salt, hashed user ids such as e-mail addresses are easy to reverse. Set a secret
+  salt from the environment (`cds_requires_tokenOptimizer_metrics_userHashSalt`).
+- Updated development dependencies with known vulnerabilities (`cross-spawn`, `body-parser`,
+  `zod`, `follow-redirects`, `node-forge`, `qs`). The published package's own dependencies were
+  not affected.
+
+### Added
+
+- `optimizer.stats({ tenant })` returns the in-memory statistics of one tenant.
+
 ## [0.2.1] - 2026-10-12
 
 ### Added

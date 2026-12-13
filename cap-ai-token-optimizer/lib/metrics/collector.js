@@ -31,13 +31,9 @@ class MetricsCollector extends EventEmitter {
 
   reset () {
     this._since = new Date().toISOString()
-    this._totals = emptyTotals()
-    this._errorsByCategory = {}
-    this._savingsByStep = {}
-    this._byUseCase = {}
-    this._byModel = {}
-    this._latencies = []
-    this._prefixChanges = {}
+    this._all = new Aggregate()
+    // per tenant, so a tenant's admin only sees that tenant's calls (see stats({ tenant }))
+    this._byTenant = new Map()
     this._listenerErrors = 0
     this._exporterErrors = {}
   }
@@ -93,52 +89,32 @@ class MetricsCollector extends EventEmitter {
   }
 
   _aggregate (e) {
-    const buckets = [this._totals, bucket(this._byUseCase, e.useCase ?? 'default'), bucket(this._byModel, e.model ?? 'unknown')]
-    for (const b of buckets) {
-      b.calls++
-      if (e.status === 'error') b.errors++
-      else b.success++
-      if (e.savings?.cacheHit) b.cacheHits++
-      b.tokens.prompt += e.tokens?.prompt ?? 0
-      b.tokens.completion += e.tokens?.completion ?? 0
-      b.tokens.total += e.tokens?.total ?? 0
-      b.tokens.cached += e.tokens?.cached ?? 0
-      b.savedTokensEstimate += e.savings?.estimatedTokens ?? 0
-      b.costEstimate = round6(b.costEstimate + (e.costEstimate ?? 0))
-    }
-    if (e.status === 'error') {
-      const cat = e.error?.category ?? 'UNKNOWN'
-      this._errorsByCategory[cat] = (this._errorsByCategory[cat] ?? 0) + 1
-    }
-    for (const [step, saved] of Object.entries(e.savings?.byStep ?? {})) {
-      this._savingsByStep[step] = (this._savingsByStep[step] ?? 0) + (Number(saved) || 0)
-    }
-    if (e.advisory?.promptPrefixChanged) {
-      const uc = e.useCase ?? 'default'
-      this._prefixChanges[uc] = (this._prefixChanges[uc] ?? 0) + 1
-    }
-    if (Number.isFinite(e.latencyMs)) {
-      this._latencies.push(e.latencyMs)
-      if (this._latencies.length > LATENCY_SAMPLES) this._latencies.shift()
+    this._all.add(e)
+    if (e.tenant != null) {
+      let t = this._byTenant.get(e.tenant)
+      if (!t) this._byTenant.set(e.tenant, (t = new Aggregate()))
+      t.add(e)
     }
   }
 
-  /** Aggregated stats since start or last reset(). Returns a fresh copy. */
-  stats () {
-    return structuredClone({
-      since: this._since,
-      ...this._totals,
-      errorsByCategory: this._errorsByCategory,
-      savingsByStep: this._savingsByStep,
-      latencyMs: latencyStats(this._latencies),
-      byUseCase: this._byUseCase,
-      byModel: this._byModel,
-      // prompt-caching advisory: calls whose system prompt or tools changed, per use case
-      promptPrefixChanges: this._prefixChanges,
-      listenerErrors: this._listenerErrors,
-      exporterErrors: this._exporterErrors,
-      exporters: this._exporterStats()
-    })
+  /**
+   * Aggregated stats since start or last reset(). Returns a fresh copy.
+   * With `tenant`, only that tenant's calls are included, and instance-wide data (exporter
+   * health, listener errors) is left out, because it covers all tenants.
+   * @param {{ tenant?: string|null }} [opts]
+   */
+  stats ({ tenant } = {}) {
+    if (tenant === undefined) {
+      return structuredClone({
+        since: this._since,
+        ...this._all.snapshot(),
+        listenerErrors: this._listenerErrors,
+        exporterErrors: this._exporterErrors,
+        exporters: this._exporterStats()
+      })
+    }
+    const agg = (tenant != null && this._byTenant.get(tenant)) || new Aggregate()
+    return structuredClone({ since: this._since, ...agg.snapshot(), listenerErrors: 0, exporterErrors: {}, exporters: {} })
   }
 
   /** Stats reported by exporters that have a stats() method (e.g. http: queued, sent, dropped). */
@@ -180,6 +156,63 @@ class MetricsCollector extends EventEmitter {
     await Promise.all(this.exporters.map(async (x) => {
       try { await x.shutdown?.() } catch (err) { this._exporterFailed(x, err) }
     }))
+  }
+}
+
+/** In-memory totals of a set of calls (all calls, or one tenant's). */
+class Aggregate {
+  constructor () {
+    this.totals = emptyTotals()
+    this.errorsByCategory = {}
+    this.savingsByStep = {}
+    this.byUseCase = {}
+    this.byModel = {}
+    this.latencies = []
+    this.prefixChanges = {}
+  }
+
+  add (e) {
+    const buckets = [this.totals, bucket(this.byUseCase, e.useCase ?? 'default'), bucket(this.byModel, e.model ?? 'unknown')]
+    for (const b of buckets) {
+      b.calls++
+      if (e.status === 'error') b.errors++
+      else b.success++
+      if (e.savings?.cacheHit) b.cacheHits++
+      b.tokens.prompt += e.tokens?.prompt ?? 0
+      b.tokens.completion += e.tokens?.completion ?? 0
+      b.tokens.total += e.tokens?.total ?? 0
+      b.tokens.cached += e.tokens?.cached ?? 0
+      b.savedTokensEstimate += e.savings?.estimatedTokens ?? 0
+      b.costEstimate = round6(b.costEstimate + (e.costEstimate ?? 0))
+    }
+    if (e.status === 'error') {
+      const cat = e.error?.category ?? 'UNKNOWN'
+      this.errorsByCategory[cat] = (this.errorsByCategory[cat] ?? 0) + 1
+    }
+    for (const [step, saved] of Object.entries(e.savings?.byStep ?? {})) {
+      this.savingsByStep[step] = (this.savingsByStep[step] ?? 0) + (Number(saved) || 0)
+    }
+    if (e.advisory?.promptPrefixChanged) {
+      const uc = e.useCase ?? 'default'
+      this.prefixChanges[uc] = (this.prefixChanges[uc] ?? 0) + 1
+    }
+    if (Number.isFinite(e.latencyMs)) {
+      this.latencies.push(e.latencyMs)
+      if (this.latencies.length > LATENCY_SAMPLES) this.latencies.shift()
+    }
+  }
+
+  snapshot () {
+    return {
+      ...this.totals,
+      errorsByCategory: this.errorsByCategory,
+      savingsByStep: this.savingsByStep,
+      latencyMs: latencyStats(this.latencies),
+      byUseCase: this.byUseCase,
+      byModel: this.byModel,
+      // prompt-caching advisory: calls whose system prompt or tools changed, per use case
+      promptPrefixChanges: this.prefixChanges
+    }
   }
 }
 

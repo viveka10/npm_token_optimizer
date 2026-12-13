@@ -265,7 +265,8 @@ export declare class TokenOptimizer {
   withUseCase<R>(useCase: string, fn: () => R, opts?: { cdsService?: string }): R
   /** Instrument a LangChain chat model from @sap-ai-sdk/langchain. Returns the same model. */
   wrapLangChain<T extends object>(model: T, opts?: WrapOptions): T
-  stats(): Stats
+  /** In-memory stats. With `tenant`, only that tenant's calls (and no instance-wide exporter data). */
+  stats(opts?: { tenant?: string | null }): Stats
   resetStats(): void
   on(type: 'call', listener: (event: CallEvent) => void): this
   on(type: 'advisory', listener: (advisory: Advisory) => void): this

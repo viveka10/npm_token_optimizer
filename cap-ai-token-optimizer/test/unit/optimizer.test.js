@@ -220,6 +220,20 @@ describe('TokenOptimizer lifecycle', () => {
     await opt.shutdown()
   })
 
+  test('warns when user ids leave the process without a salt', async () => {
+    quiet.warn.mockClear()
+    const unsalted = () => quiet.warn.mock.calls.some(c => String(c[0]).includes('userHashSalt is not set'))
+    const custom = { name: 'custom', export () {} }
+    new TokenOptimizer({ metrics: { exporters: ['console', custom] } })
+    expect(unsalted()).toBe(false)
+    const opt = new TokenOptimizer({ metrics: { exporters: ['http'], http: { url: 'https://example.invalid/events' } } })
+    expect(unsalted()).toBe(true)
+    quiet.warn.mockClear()
+    opt.configure({ metrics: { exporters: ['http'], http: { url: 'https://example.invalid/events' }, userHashSalt: 's3cret' } })
+    expect(unsalted()).toBe(false)
+    await opt.shutdown()
+  })
+
   test('on/off/once, flush, resetStats', async () => {
     const opt = new TokenOptimizer({ mode: 'off', metrics: { exporters: [] } })
     const a = jest.fn(); const b = jest.fn()

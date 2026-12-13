@@ -71,6 +71,7 @@ class TokenOptimizer {
     this.collector.stop()
     this.collector.start(this.config.metrics.flushIntervalMs)
     this._configured = true
+    warnUnsaltedUserHash(this.config)
     try {
       const auto = this.config.autoInstrument
       if (auto?.enabled) instrument.enableAuto(this, { useCase: auto.useCase })
@@ -214,8 +215,11 @@ class TokenOptimizer {
     }
   }
 
-  /** Aggregated in-memory stats. */
-  stats () { return this.collector.stats() }
+  /**
+   * Aggregated in-memory stats. With `tenant`, only that tenant's calls.
+   * @param {{ tenant?: string|null }} [opts]
+   */
+  stats (opts) { return this.collector.stats(opts) }
 
   /** Subscribe to events: 'call' (one per AI call). */
   on (type, listener) { this.collector.on(type, listener); return this }
@@ -495,6 +499,18 @@ function captured (ctx, response) {
 function prefixOf (messages, tools) {
   const system = (messages ?? []).filter(isSystem).map(m => m.content)
   return { system: sha256(stableStringify(system)), tools: sha256(stableStringify(tools ?? [])) }
+}
+
+/**
+ * User ids are usually e-mail addresses: hashed without a secret salt, they can be recovered by
+ * hashing a list of known addresses. Warn when they leave the process without one.
+ */
+function warnUnsaltedUserHash (cfg) {
+  if (cfg.mode === 'off' || cfg.metrics?.userHashSalt) return
+  const persisted = cfg.metrics.exporters.filter(x => typeof x === 'string' && x !== 'console')
+  if (!persisted.length) return
+  log.warn(`metrics.userHashSalt is not set, so user ids in the ${persisted.join(', ')} exporter(s) are easy to reverse. ` +
+    'Set a secret salt, e.g. with the environment variable cds_requires_tokenOptimizer_metrics_userHashSalt.')
 }
 
 const logRecordError = (e) => log.warn('could not record call metrics:', e?.message)

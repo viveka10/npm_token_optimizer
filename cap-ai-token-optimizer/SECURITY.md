@@ -27,7 +27,11 @@ noted in the [CHANGELOG](CHANGELOG.md).
   contain a SHA-256 hash and the length. Raw text only appears in events with
   `captureContent: true`, and is never written to the database.
 - **User ids** are recorded as a salted hash (`metrics.userHashSalt`; set it from the
-  environment, not in committed files).
+  environment, not in committed files). Without a salt the hash is easy to reverse for known ids
+  such as e-mail addresses, so the plugin warns at startup when the `db`, `http` or `otel`
+  exporter is on and no salt is set.
+- **Multitenant apps:** the admin service and dashboard only show the requesting tenant's
+  in-memory statistics and usage log. Exporter health, which covers all tenants, is left out.
 - **Credentials** are never read or stored by this package. AI Core credentials are handled
   by the SAP Cloud SDK for AI; destination credentials by the SAP Cloud SDK. Don't put
   secrets in `metrics.http.headers` in committed files.

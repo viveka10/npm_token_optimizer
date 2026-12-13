@@ -112,7 +112,8 @@ for the same requests.
 
 - **`pricing`:** set prices per model from your contract to get `costEstimate`.
 - **`metrics.userHashSalt`:** set it from the environment
-  (`cds_requires_tokenOptimizer_metrics_userHashSalt`), not in committed files.
+  (`cds_requires_tokenOptimizer_metrics_userHashSalt`), not in committed files. Without it,
+  user ids (often e-mail addresses) can be recovered from the hash, and the plugin warns at startup.
 - **Reporting:** add `otel` (with `@cap-js/telemetry`, for SAP Cloud ALM or Dynatrace), `db`
   (usage log table) or `http` to `metrics.exporters`.
 - **`captureContent`:** keep it off.

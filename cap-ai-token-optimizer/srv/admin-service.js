@@ -96,19 +96,28 @@ async function usage (req, entity) {
   }))
 }
 
+/**
+ * In-memory stats for this request. In a multitenant app only the request's tenant's calls are
+ * included, so one subscriber's admin never sees another subscriber's usage.
+ */
+function statsFor () {
+  if (!cds.env.requires?.multitenancy) return optimizer.stats()
+  return optimizer.stats({ tenant: cds.context?.tenant ?? null })
+}
+
 module.exports = class TokenOptimizerService extends cds.ApplicationService {
   init () {
     this.on('summary', () => {
-      const s = optimizer.stats()
+      const s = statsFor()
       return { ...totals(s), since: s.since, mode: optimizer.config.mode, latencyMs: s.latencyMs, listenerErrors: s.listenerErrors }
     })
-    this.on('READ', 'UseCases', (req) => rows(req, Object.entries(optimizer.stats().byUseCase).map(([name, t]) => ({ name, ...totals(t) })), 'name'))
-    this.on('READ', 'Models', (req) => rows(req, Object.entries(optimizer.stats().byModel).map(([name, t]) => ({ name, ...totals(t) })), 'name'))
-    this.on('READ', 'ErrorCategories', (req) => rows(req, Object.entries(optimizer.stats().errorsByCategory).map(([category, count]) => ({ category, count })), 'category'))
-    this.on('READ', 'StepSavings', (req) => rows(req, Object.entries(optimizer.stats().savingsByStep).map(([step, tokens]) => ({ step, tokens })), 'step'))
-    this.on('READ', 'PromptPrefixChanges', (req) => rows(req, Object.entries(optimizer.stats().promptPrefixChanges).map(([useCase, count]) => ({ useCase, count })), 'useCase'))
+    this.on('READ', 'UseCases', (req) => rows(req, Object.entries(statsFor().byUseCase).map(([name, t]) => ({ name, ...totals(t) })), 'name'))
+    this.on('READ', 'Models', (req) => rows(req, Object.entries(statsFor().byModel).map(([name, t]) => ({ name, ...totals(t) })), 'name'))
+    this.on('READ', 'ErrorCategories', (req) => rows(req, Object.entries(statsFor().errorsByCategory).map(([category, count]) => ({ category, count })), 'category'))
+    this.on('READ', 'StepSavings', (req) => rows(req, Object.entries(statsFor().savingsByStep).map(([step, tokens]) => ({ step, tokens })), 'step'))
+    this.on('READ', 'PromptPrefixChanges', (req) => rows(req, Object.entries(statsFor().promptPrefixChanges).map(([useCase, count]) => ({ useCase, count })), 'useCase'))
     this.on('READ', 'Exporters', (req) => {
-      const s = optimizer.stats()
+      const s = statsFor()
       const names = optimizer.collector.exporters.map(x => x.name ?? 'anonymous')
       return rows(req, names.map(name => ({ name, errors: s.exporterErrors[name] ?? 0, stats: s.exporters[name] ? JSON.stringify(s.exporters[name]) : null })), 'name')
     })

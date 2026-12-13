@@ -153,6 +153,24 @@ describeIf('sample-cap-agent', () => {
       expect(exporters.value).toEqual([])
     })
 
+    test('multitenant apps: in-memory stats only cover the request\'s tenant', async () => {
+      optimizer.resetStats()
+      await POST('/odata/v4/agent/ask', { question: 'tenant check' }, alice)
+      const before = cds.env.requires.multitenancy
+      cds.env.requires.multitenancy = true
+      try {
+        // the calls above have no tenant, and neither does this request
+        const { data: summary } = await GET('/odata/v4/token-optimizer/summary()', ops)
+        expect(summary).toMatchObject({ calls: 0, listenerErrors: 0 })
+        const { data: useCases } = await GET('/odata/v4/token-optimizer/UseCases', ops)
+        expect(useCases.value).toEqual([])
+      } finally {
+        cds.env.requires.multitenancy = before
+      }
+      const { data: summary } = await GET('/odata/v4/token-optimizer/summary()', ops)
+      expect(summary.calls).toBe(1)
+    })
+
     test('lists exporters with their stats', async () => {
       configure({ metrics: { exporters: [{ name: 'custom', export () {}, stats: () => ({ sent: 3 }) }] } })
       const { data } = await GET('/odata/v4/token-optimizer/Exporters', ops)

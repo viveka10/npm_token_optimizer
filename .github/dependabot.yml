@@ -1,0 +1,18 @@
+version: 2
+updates:
+  - package-ecosystem: npm
+    directories:
+      - /cap-ai-token-optimizer
+      - /sample-cap-agent
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      # one PR per week for routine updates; security updates still come separately
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
