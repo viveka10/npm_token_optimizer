@@ -19,6 +19,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Warning for an empty `metrics.userHashSalt`** when the `db`, `http` or `otel` exporter is
   on. Without a salt, hashed user ids such as e-mail addresses are easy to reverse. Set a secret
   salt from the environment (`cds_requires_tokenOptimizer_metrics_userHashSalt`).
+- **Error messages no longer carry quoted request content.** Provider error messages (for example
+  template errors that quote parameter values, or filter errors that quote the input) are stored
+  in `TokenUsageLog.errorMessage` and exported. Quoted text in them is now replaced with `"…"`.
+  Error classification still uses the full message.
+- **Warning for a plain `http://` URL** in `metrics.http.url`, unless it points to this machine.
+- GitHub Actions in the CI and release workflows are pinned to commit SHAs, and Dependabot keeps
+  them and the npm dependencies up to date.
 - Updated development dependencies with known vulnerabilities (`cross-spawn`, `body-parser`,
   `zod`, `follow-redirects`, `node-forge`, `qs`). The published package's own dependencies were
   not affected.

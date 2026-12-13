@@ -1,5 +1,5 @@
 'use strict'
-const { createHttpExporter } = require('../../lib/exporters/http')
+const { createHttpExporter, isInsecureUrl } = require('../../lib/exporters/http')
 const log = require('../../lib/util/log')
 
 const warn = jest.fn()
@@ -162,5 +162,16 @@ describe('http exporter', () => {
         delete process.env.destinations
       }
     })
+  })
+
+  test('warns when events go to a plain http URL that is not this machine', () => {
+    createHttpExporter({ url: 'http://collector.example.com/events' })
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('plain http'))
+    warn.mockClear()
+    createHttpExporter({ url: 'https://collector.example.com/events' })
+    createHttpExporter({ url: 'http://localhost:4004/events' })
+    createHttpExporter({ destination: 'METRICS' })
+    expect(warn).not.toHaveBeenCalled()
+    expect(['http://127.0.0.1/x', 'http://[::1]:8080/x', 'not a url', ''].map(isInsecureUrl)).toEqual([false, false, false, false])
   })
 })

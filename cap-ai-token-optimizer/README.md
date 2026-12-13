@@ -420,7 +420,7 @@ Each step accepts `false` (off), `true` (defaults) or an options object (`{ "ena
 | `metrics.exporters` | `["console"]` | `console`, `http`, `otel`, `db` (alias `hana`), or exporter objects (in code). |
 | `metrics.flushIntervalMs` | `15000` | How often buffering exporters (http, db) send. |
 | `metrics.userHashSalt` | `""` | Salt for the user-id hash. Set it from the environment, not in committed files. A warning is logged when it is empty and the `db`, `http` or `otel` exporter is on. |
-| `metrics.http.url` / `destination` | | Target URL, or a BTP destination name. One is required for `http`. |
+| `metrics.http.url` / `destination` | | Target URL, or a BTP destination name. One is required for `http`. A plain `http://` URL to another host logs a warning. |
 | `metrics.http.headers` | `{}` | Extra headers. Don't commit secrets; see [http](#http). |
 | `metrics.http.batchSize` | `100` | Events per POST. |
 | `metrics.http.maxQueueSize` | `10000` | When full, the oldest events are dropped. |
@@ -502,7 +502,7 @@ One event per call:
   call's tokens. `outputCap` saves output tokens, which can't be known in advance, so it reports 0.
 - Failures have `status: "error"` and `error: { category, httpStatus, code, message }` with
   `category` one of `RATE_LIMIT`, `CONTENT_FILTER`, `CONTEXT_LENGTH`, `TIMEOUT`, `AUTH`,
-  `DEPLOYMENT_NOT_FOUND`, `SERVER`, `NETWORK`, `UNKNOWN`. The message is truncated to 300 characters.
+  `DEPLOYMENT_NOT_FOUND`, `SERVER`, `NETWORK`, `UNKNOWN`. The message is truncated to 300 characters, and quoted text in it is replaced with `"…"`, because provider messages can quote parts of the request.
 - Metrics, listener and exporter failures are logged and never break the AI call.
 
 `optimizer.stats()` returns totals since start: calls, success, errors, cacheHits, tokens,

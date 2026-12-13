@@ -27,8 +27,8 @@ jobs:
           - { node: '24', cds: '9.9.3', sdk: lockfile }
           - { node: '24', cds: '9.9.3', sdk: '2.8.0' }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -50,7 +50,7 @@ jobs:
         working-directory: cap-ai-token-optimizer
       - run: npm run test:smoke
         working-directory: cap-ai-token-optimizer
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: matrix.coverage
         with:
           name: coverage
@@ -70,8 +70,8 @@ jobs:
           - { node: '22', cds: lockfile, sdk: lockfile }
           - { node: '22', cds: '9.9.3', sdk: '2.8.0' }
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm

@@ -179,9 +179,18 @@ function parseRetryAfter (value, now) {
   return Number.isFinite(at) ? Math.max(0, at - now) : null
 }
 
+// Quoted text in a provider message can echo request content (template values, filtered input).
+// A single quote only opens a quotation at the start or after a space or ([{:=, so "can't" stays.
+const RE_QUOTED = /"(?:[^"\\\n]|\\.)*"|`[^`\n]*`|(^|[\s([{:=,])'[^'\n]*'/g
+
+/** Replace quoted text with "…", so stored and exported messages never carry request content. */
+function redactQuoted (str) {
+  return str.replace(RE_QUOTED, (m, pre) => pre !== undefined ? `${pre}'…'` : `${m[0]}…${m[0]}`)
+}
+
 function truncate (msg) {
-  const str = String(msg)
+  const str = redactQuoted(String(msg))
   return str.length > MAX_MESSAGE_LENGTH ? `${str.slice(0, MAX_MESSAGE_LENGTH - 1)}…` : str
 }
 
-module.exports = { classifyError, parseRetryAfter, CATEGORIES }
+module.exports = { classifyError, parseRetryAfter, redactQuoted, CATEGORIES }

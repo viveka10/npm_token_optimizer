@@ -26,6 +26,8 @@ noted in the [CHANGELOG](CHANGELOG.md).
 - **Prompt and completion text** are never logged, exported or stored by default. Events
   contain a SHA-256 hash and the length. Raw text only appears in events with
   `captureContent: true`, and is never written to the database.
+- **Error messages** from AI Core are truncated to 300 characters, and quoted text in them is
+  replaced with `"…"`, so request content that a provider echoes back is not stored or exported.
 - **User ids** are recorded as a salted hash (`metrics.userHashSalt`; set it from the
   environment, not in committed files). Without a salt the hash is easy to reverse for known ids
   such as e-mail addresses, so the plugin warns at startup when the `db`, `http` or `otel`

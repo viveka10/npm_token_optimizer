@@ -1,5 +1,5 @@
 'use strict'
-const { classifyError, parseRetryAfter, CATEGORIES } = require('../../lib/metrics/classifier')
+const { classifyError, parseRetryAfter, redactQuoted, CATEGORIES } = require('../../lib/metrics/classifier')
 
 // Shapes captured from @sap-ai-sdk 2.16.0 against the mock server:
 // ErrorWithCause("Request failed with status code N.") -> cause: AxiosError { status, code, response }
@@ -151,5 +151,23 @@ describe('classifyError', () => {
     let e = Object.assign(new Error('bottom'), { status: 429 })
     for (let i = 0; i < 20; i++) e = new Error(`level ${i}`, { cause: e })
     expect(classifyError(e).category).toBe('UNKNOWN')
+  })
+})
+
+describe('error messages never carry quoted request content', () => {
+  test('redactQuoted', () => {
+    expect(redactQuoted('Missing value for parameter "customer": "John Smith, IBAN DE89"')).toBe('Missing value for parameter "…": "…"')
+    expect(redactQuoted("Unused parameters: ['iban', 'name']")).toBe("Unused parameters: ['…', '…']")
+    expect(redactQuoted('Template `{{?q}}` failed')).toBe('Template `…` failed')
+    expect(redactQuoted('say "a \\"nested\\" quote" here')).toBe('say "…" here')
+    expect(redactQuoted("Can't reach the deployment, it's down")).toBe("Can't reach the deployment, it's down")
+    expect(redactQuoted('Rate limit exceeded.')).toBe('Rate limit exceeded.')
+  })
+
+  test('classifyError redacts the message but still classifies from the full text', () => {
+    const err = Object.assign(new Error('Request failed with status code 400.'), {
+      response: { status: 400, data: { error: { code: 'content_filter', message: 'Input "my secret prompt" was filtered due to safety' } } }
+    })
+    expect(classifyError(err)).toMatchObject({ category: 'CONTENT_FILTER', message: 'Input "…" was filtered due to safety' })
   })
 })

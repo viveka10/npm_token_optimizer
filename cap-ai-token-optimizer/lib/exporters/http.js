@@ -38,6 +38,9 @@ const DEFAULTS = {
 function createHttpExporter (cfg = {}, deps = {}) {
   const opts = { ...DEFAULTS, ...cfg, headers: { ...cfg.headers } }
   if (!opts.url && !opts.destination) throw new Error('metrics.http needs a "url" or a "destination"')
+  if (isInsecureUrl(opts.url)) {
+    log.warn('http exporter: metrics.http.url uses plain http, so events and headers are sent unencrypted. Use https.')
+  }
   const doFetch = deps.fetch ?? globalThis.fetch
   const sleep = deps.sleep ?? ((ms) => new Promise(resolve => setTimeout(resolve, ms)))
   const now = deps.now ?? Date.now
@@ -140,4 +143,17 @@ function createHttpExporter (cfg = {}, deps = {}) {
   }
 }
 
-module.exports = { createHttpExporter, DEFAULTS }
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
+
+/** Plain http to anything other than this machine. */
+function isInsecureUrl (url) {
+  if (!url) return false
+  try {
+    const u = new URL(url)
+    return u.protocol === 'http:' && !LOOPBACK.has(u.hostname)
+  } catch {
+    return false
+  }
+}
+
+module.exports = { createHttpExporter, isInsecureUrl, DEFAULTS }
