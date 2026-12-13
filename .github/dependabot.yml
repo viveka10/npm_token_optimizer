@@ -7,7 +7,16 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 10
+    ignore:
+      # The OpenTelemetry SDK packages pin narrow @opentelemetry/api peer ranges, and their 3.x
+      # releases need api 1.10 while sdk-trace-base 2.x still needs api < 1.10. Move all of them
+      # to the next major together, by hand, once every package has it.
+      - dependency-name: '@opentelemetry/*'
+        update-types: ['version-update:semver-major']
     groups:
+      # api and SDK packages must move together, or npm ci fails on their peer ranges
+      opentelemetry:
+        patterns: ['@opentelemetry/*']
       # one PR per week for routine updates; security updates still come separately
       minor-and-patch:
         update-types: [minor, patch]
